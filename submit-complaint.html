@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CivicVoice – Submit Complaint</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="sidebarMount"></div>
+<div class="app">
+  <div class="main" id="mainWrap">
+    <div id="topbarMount"></div>
+    <div class="page">
+      <a href="javascript:history.back()" class="back-link">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" width="14" height="14"><path d="M10 3L4 8l6 5"/></svg>
+        Back
+      </a>
+      <div class="page-title">Submit a Complaint</div>
+      <div class="page-sub" style="margin-bottom:24px">Report a public issue and we'll ensure it reaches the right department</div>
+
+      <div class="card">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="cTitle">Complaint Title *</label>
+            <input type="text" id="cTitle" placeholder="Brief, clear description of the issue">
+          </div>
+          <div class="form-group">
+            <label for="cCat">Category *</label>
+            <select id="cCat">
+              <option value="">Select a category...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cPriority">Priority Level</label>
+            <select id="cPriority">
+              <option value="High">High – Urgent, immediate action needed</option>
+              <option value="Medium" selected>Medium – Significant inconvenience</option>
+              <option value="Low">Low – Minor issue</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label for="cDesc">Detailed Description *</label>
+            <textarea id="cDesc" placeholder="Describe the issue: when it started, how it affects the public, any additional details that may help..." style="min-height:120px"></textarea>
+          </div>
+          <div class="form-group full">
+            <label for="cLoc">Location of Issue *</label>
+            <input type="text" id="cLoc" placeholder="Street name, area, landmark, sector number...">
+          </div>
+          <div class="form-group full">
+            <label>Upload Image or Document</label>
+            <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+              <div class="upload-icon">📷</div>
+              <div class="upload-text">Click to upload or drag & drop</div>
+              <div class="upload-hint">JPG, PNG, PDF up to 10MB</div>
+              <div class="upload-filename" id="uploadFilename"></div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*,.pdf" style="display:none" onchange="handleFile(this)">
+          </div>
+          <div class="form-group">
+            <label>Date &amp; Time Submitted</label>
+            <input type="text" id="cDateTime" disabled>
+          </div>
+          <div class="form-group">
+            <label>Your Name</label>
+            <input type="text" id="cUser" disabled>
+          </div>
+        </div>
+        <div id="submitError" style="color:var(--red);font-size:13px;display:none;margin-top:12px;"></div>
+        <div class="form-actions">
+          <a href="javascript:history.back()" class="btn btn-ghost">Cancel</a>
+          <button class="btn btn-primary" onclick="submitComplaint()">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8l4 4 8-8"/></svg>
+            Submit Complaint
+          </button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;background:var(--accent2);border-color:rgba(45,95,138,.2)">
+        <div style="font-size:13px;color:var(--blue)">
+          <strong>What happens next?</strong><br>
+          After submission, your complaint will be reviewed and assigned to the relevant department within 24 hours.
+          You'll receive notifications as the status updates. Average resolution time is 3–7 working days.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="globalToast"></div>
+<script src="js/app.js"></script>
+<script>
+  const session = requireAuth();
+  if(!session) throw new Error('no session');
+
+  document.getElementById('sidebarMount').outerHTML = buildSidebar('submit-complaint', session.role, session.name, session.initials||session.name.slice(0,2).toUpperCase());
+  document.getElementById('topbarMount').outerHTML = buildTopbar('Submit Complaint', session.initials||session.name.slice(0,2).toUpperCase(), session.role);
+
+  // Fill category dropdown
+  const catSel = document.getElementById('cCat');
+  CIVICVOICE.CATEGORIES.forEach(c=>{
+    const opt=document.createElement('option'); opt.value=c; opt.textContent=c; catSel.appendChild(opt);
+  });
+
+  // Fill auto fields
+  document.getElementById('cDateTime').value = new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  document.getElementById('cUser').value = session.name;
+
+  function handleFile(input) {
+    if(input.files && input.files[0]) {
+      document.getElementById('uploadFilename').textContent = '✓ ' + input.files[0].name;
+    }
+  }
+
+  // Drag & drop
+  const zone = document.getElementById('uploadZone');
+  zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.style.borderColor='var(--accent)'; });
+  zone.addEventListener('dragleave', ()=>{ zone.style.borderColor=''; });
+  zone.addEventListener('drop', e=>{ e.preventDefault(); zone.style.borderColor='';
+    const files=e.dataTransfer.files;
+    if(files[0]) document.getElementById('uploadFilename').textContent='✓ '+files[0].name;
+  });
+
+  function submitComplaint() {
+    const title = document.getElementById('cTitle').value.trim();
+    const cat   = document.getElementById('cCat').value;
+    const desc  = document.getElementById('cDesc').value.trim();
+    const loc   = document.getElementById('cLoc').value.trim();
+    const priority = document.getElementById('cPriority').value;
+    const errEl = document.getElementById('submitError');
+    errEl.style.display='none';
+
+    if(!title){ errEl.textContent='Please enter a complaint title.'; errEl.style.display='block'; return; }
+    if(!cat){   errEl.textContent='Please select a category.'; errEl.style.display='block'; return; }
+    if(!desc){  errEl.textContent='Please provide a description.'; errEl.style.display='block'; return; }
+    if(!loc){   errEl.textContent='Please enter the location.'; errEl.style.display='block'; return; }
+
+    const complaints = CIVICVOICE.getComplaints();
+    const newId = CIVICVOICE.nextId(complaints);
+    const now = CIVICVOICE.now();
+    const today = CIVICVOICE.today();
+
+    const newC = {
+      id: newId, title, cat, desc, loc, priority,
+      status: 'Pending',
+      userId: session.id,
+      user: session.name,
+      dept: null,
+      date: today,
+      updated: today,
+      img: null,
+      timeline: [{event:'Complaint Filed', time:now, icon:'📝', bg:'#E8F1F8'}]
+    };
+
+    complaints.unshift(newC);
+    CIVICVOICE.saveComplaints(complaints);
+
+    // Increment notif count
+    CIVICVOICE.setNotifCount(CIVICVOICE.getNotifCount()+1);
+
+    showToast(`✓ Complaint submitted! ID: ${newId}`);
+    setTimeout(()=>{
+      window.location.href = session.role==='admin' ? 'admin-complaints.html' : 'user-dashboard.html';
+    }, 1200);
+  }
+</script>
+</body>
+</html>

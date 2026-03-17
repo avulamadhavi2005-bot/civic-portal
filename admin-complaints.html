@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CivicVoice – All Complaints</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="sidebarMount"></div>
+<div class="app">
+  <div class="main">
+    <div id="topbarMount"></div>
+    <div class="page" id="pageContent"></div>
+  </div>
+</div>
+<div class="toast" id="globalToast"></div>
+<script src="js/app.js"></script>
+<script>
+const session=requireAuth('admin');if(!session)throw new Error('no session');
+document.getElementById('sidebarMount').outerHTML=buildSidebar('admin-complaints',session.role,session.name,session.initials||'AO');
+document.getElementById('topbarMount').outerHTML=buildTopbar('All Complaints',session.initials||'AO',session.role);
+let fStatus='All',fCat='All',fPriority='All',fSearch='';
+function filtered(){
+  let c=CIVICVOICE.getComplaints();
+  if(fStatus!=='All')c=c.filter(x=>x.status===fStatus);
+  if(fCat!=='All')c=c.filter(x=>x.cat===fCat);
+  if(fPriority!=='All')c=c.filter(x=>x.priority===fPriority);
+  if(fSearch)c=c.filter(x=>x.title.toLowerCase().includes(fSearch.toLowerCase())||x.loc.toLowerCase().includes(fSearch.toLowerCase())||x.user.toLowerCase().includes(fSearch.toLowerCase())||x.id.toLowerCase().includes(fSearch.toLowerCase()));
+  return c;
+}
+function render(){
+  const all=CIVICVOICE.getComplaints();
+  const list=filtered();
+  const catOpts=CIVICVOICE.CATEGORIES.map(c=>`<option value="${c}" ${fCat===c?'selected':''}>${c}</option>`).join('');
+  const rows=list.map(c=>`
+    <tr>
+      <td style="font-family:monospace;font-size:12px;font-weight:600;color:var(--text3);white-space:nowrap">${c.id}</td>
+      <td style="min-width:160px"><div style="font-weight:500;font-size:13.5px">${c.title.length>42?c.title.slice(0,42)+'…':c.title}</div><div style="font-size:11.5px;color:var(--text3);margin-top:1px">📍 ${c.loc.length>30?c.loc.slice(0,30)+'…':c.loc}</div></td>
+      <td><div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span class="cat-icon ${CIVICVOICE.catClass(c.cat)}"></span><span class="td-muted" style="font-size:12.5px">${c.cat}</span></div></td>
+      <td class="td-muted" style="white-space:nowrap;font-size:12.5px">${c.user}</td>
+      <td class="td-muted" style="white-space:nowrap;font-size:12.5px">${c.date}</td>
+      <td style="font-size:12.5px">${c.dept?`<span class="chip" style="font-size:11px">${c.dept}</span>`:'<span style="color:var(--text3)">—</span>'}</td>
+      <td>${CIVICVOICE.statusBadge(c.status)}</td>
+      <td>${CIVICVOICE.priorityBadge(c.priority)}</td>
+      <td style="white-space:nowrap">
+        <a href="complaint-detail.html?id=${c.id}" class="btn btn-ghost btn-sm" style="font-size:12px">View</a>
+      </td>
+    </tr>`).join('');
+  document.getElementById('pageContent').innerHTML=`
+    <div class="page-header-row">
+      <div><div class="page-title">All Complaints</div><div class="page-sub">${all.length} total · ${list.length} shown</div></div>
+      <a href="submit-complaint.html" class="btn btn-primary">+ New</a>
+    </div>
+    <div class="filter-row">
+      <input class="search-input" id="searchBox" placeholder="Search by title, location, user, ID..." value="${fSearch}" oninput="fSearch=this.value;render()">
+      <select class="filter-select" id="statusSel" onchange="fStatus=this.value;render()">
+        <option value="All">All Status</option>
+        <option ${fStatus==='Pending'?'selected':''}>Pending</option>
+        <option ${fStatus==='In Progress'?'selected':''}>In Progress</option>
+        <option ${fStatus==='Resolved'?'selected':''}>Resolved</option>
+      </select>
+      <select class="filter-select" id="catSel" onchange="fCat=this.value;render()">
+        <option value="All">All Categories</option>${catOpts}
+      </select>
+      <select class="filter-select" id="priSel" onchange="fPriority=this.value;render()">
+        <option value="All">All Priority</option>
+        <option ${fPriority==='High'?'selected':''}>High</option>
+        <option ${fPriority==='Medium'?'selected':''}>Medium</option>
+        <option ${fPriority==='Low'?'selected':''}>Low</option>
+      </select>
+      ${(fStatus!=='All'||fCat!=='All'||fPriority!=='All'||fSearch)?`<button class="btn btn-ghost btn-sm" onclick="fStatus='All';fCat='All';fPriority='All';fSearch='';render()">Clear ✕</button>`:''}
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Title</th><th>Category</th><th>Filed By</th><th>Date</th><th>Department</th><th>Status</th><th>Priority</th><th>Actions</th></tr></thead>
+        <tbody>
+        ${list.length===0?`<tr><td colspan="9"><div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">No complaints match your filters.</div></div></td></tr>`:''}
+        ${rows}
+        </tbody>
+      </table>
+    </div>`;
+}
+render();
+</script>
+</body>
+</html>

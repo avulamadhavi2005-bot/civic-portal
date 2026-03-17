@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CivicVoice – Notifications</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="sidebarMount"></div>
+<div class="app">
+  <div class="main">
+    <div id="topbarMount"></div>
+    <div class="page" id="pageContent"></div>
+  </div>
+</div>
+<div class="toast" id="globalToast"></div>
+<script src="js/app.js"></script>
+<script>
+const session=requireAuth();if(!session)throw new Error('no session');
+document.getElementById('sidebarMount').outerHTML=buildSidebar('notifications',session.role,session.name,session.initials||session.name.slice(0,2).toUpperCase());
+document.getElementById('topbarMount').outerHTML=buildTopbar('Notifications',session.initials||session.name.slice(0,2).toUpperCase(),session.role);
+const ALL_NOTIFS=[
+  {id:1,msg:'Your complaint <strong>CMP-001</strong> status updated to <strong>In Progress</strong>',time:'2 hours ago',unread:true,icon:'🔄',type:'status'},
+  {id:2,msg:'<strong>CMP-001</strong> has been assigned to Public Works Department',time:'Mar 11, 10:30 AM',unread:true,icon:'📋',type:'assign'},
+  {id:3,msg:'<strong>CMP-003</strong> has been resolved. Street lights repaired successfully.',time:'Mar 13, 4:00 PM',unread:true,icon:'✅',type:'resolved'},
+  {id:4,msg:'New complaint <strong>CMP-005</strong> filed by Suresh Pillai — Garbage pile-up in Sector 7',time:'Mar 11, 3:00 PM',unread:false,icon:'📝',type:'new'},
+  {id:5,msg:'<strong>CMP-006</strong> Playground equipment repaired and complaint closed',time:'Mar 12, 1:00 PM',unread:false,icon:'✅',type:'resolved'},
+  {id:6,msg:'New user registered: Meena Joshi (meena@email.com)',time:'Mar 10, 8:00 AM',unread:false,icon:'👤',type:'user'},
+  {id:7,msg:'Reminder: <strong>CMP-002</strong> has been pending for 3 days without assignment',time:'Mar 15, 9:00 AM',unread:false,icon:'⚠',type:'reminder'},
+];
+let notifs=[...ALL_NOTIFS];
+function render(){
+  const unread=notifs.filter(n=>n.unread).length;
+  CIVICVOICE.setNotifCount(unread);
+  document.getElementById('pageContent').innerHTML=`
+    <div class="page-header-row">
+      <div><div class="page-title">Notifications</div><div class="page-sub">${unread} unread notification${unread!==1?'s':''}</div></div>
+      ${unread>0?`<button class="btn btn-ghost" onclick="markAllRead()">Mark all as read</button>`:''}
+    </div>
+    ${notifs.length===0?`<div class="empty"><div class="empty-icon">🔔</div><div class="empty-text">No notifications yet.</div></div>`:''}
+    <div class="notif-list">
+      ${notifs.map(n=>`
+        <div class="notif-item ${n.unread?'unread':''}" style="cursor:pointer" onclick="markRead(${n.id})">
+          <div style="font-size:20px;flex-shrink:0;margin-top:2px">${n.icon}</div>
+          <div class="notif-content">
+            <div class="notif-text">${n.msg}</div>
+            <div class="notif-time">${n.time}</div>
+          </div>
+          ${n.unread?'<div class="notif-dot" style="margin-top:6px;flex-shrink:0"></div>':''}
+        </div>`).join('')}
+    </div>`;
+}
+function markRead(id){notifs=notifs.map(n=>n.id===id?{...n,unread:false}:n);render();}
+function markAllRead(){notifs=notifs.map(n=>({...n,unread:false}));showToast('All notifications marked as read');render();}
+render();
+</script>
+</body>
+</html>

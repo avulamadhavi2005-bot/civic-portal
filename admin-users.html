@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CivicVoice – User Management</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="sidebarMount"></div>
+<div class="app">
+  <div class="main">
+    <div id="topbarMount"></div>
+    <div class="page" id="pageContent"></div>
+  </div>
+</div>
+<div class="toast" id="globalToast"></div>
+<script src="js/app.js"></script>
+<script>
+const session=requireAuth('admin');if(!session)throw new Error('no session');
+document.getElementById('sidebarMount').outerHTML=buildSidebar('admin-users',session.role,session.name,session.initials||'AO');
+document.getElementById('topbarMount').outerHTML=buildTopbar('User Management',session.initials||'AO',session.role);
+function render(){
+  const users=CIVICVOICE.getUsers();
+  const complaints=CIVICVOICE.getComplaints();
+  const rows=users.map(u=>{
+    const cnt=complaints.filter(c=>c.userId===u.id).length;
+    const pcnt=complaints.filter(c=>c.userId===u.id&&c.status==='Pending').length;
+    const rcnt=complaints.filter(c=>c.userId===u.id&&c.status==='Resolved').length;
+    return `<tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="avatar avatar-blue">${u.initials||u.name.slice(0,2).toUpperCase()}</div>
+          <div><div style="font-weight:500;font-size:14px">${u.name}</div><div style="font-size:11.5px;color:var(--text3)">#${u.id}</div></div>
+        </div>
+      </td>
+      <td class="td-muted">${u.email}</td>
+      <td class="td-muted">${u.phone}</td>
+      <td><strong style="color:var(--accent)">${cnt}</strong></td>
+      <td><span class="badge badge-pending">${pcnt} pending</span></td>
+      <td><span class="badge badge-resolved">${rcnt} resolved</span></td>
+      <td class="td-muted">${u.joined}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('pageContent').innerHTML=`
+    <div class="page-header-row">
+      <div><div class="page-title">Registered Users</div><div class="page-sub">${users.length} citizens registered</div></div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value">${users.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Active (filed complaints)</div><div class="stat-value">${users.filter(u=>complaints.some(c=>c.userId===u.id)).length}</div></div>
+      <div class="stat-card"><div class="stat-label">Total Complaints</div><div class="stat-value">${complaints.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Avg per User</div><div class="stat-value">${users.length?Math.round(complaints.length/users.length*10)/10:0}</div></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>User</th><th>Email</th><th>Phone</th><th>Complaints</th><th>Pending</th><th>Resolved</th><th>Joined</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+render();
+</script>
+</body>
+</html>
